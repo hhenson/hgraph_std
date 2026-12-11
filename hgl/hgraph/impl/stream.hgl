@@ -93,9 +93,11 @@ impl fn drop<T>(ts: T, const count: i64 = 1) -> T {
 impl fn filter_<T>(condition: bool, ts: T) -> T {
     state was_open: bool = false
     inject out
-    when modified(condition, ts) && valid(condition) {
+    # An invalid condition closes the filter, so a source publication must be
+    # seen while it is invalid: only ts is required for admission.
+    when modified(condition, ts) && valid(ts) {
         let open = valid(condition) && condition
-        if open && valid(ts) {
+        if open {
             if !was_open {
                 if !valid(out) || last_modified(out) < last_modified(ts) {
                     out = ts

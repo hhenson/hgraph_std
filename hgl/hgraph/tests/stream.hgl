@@ -18,6 +18,29 @@ test {
     fn dedup_integer(ts: i64) -> i64 => dedup(ts)
     fn filter_integer(condition: bool, ts: i64) -> i64 => filter_(condition, ts)
 
+    # Explicit invalidation, which a missing tick is not: action 0 clears the
+    # condition, 1 publishes true.
+    fn invalidating_conditions(action: i64) -> list<bool, 1> {
+        inject out
+        when {
+            if action == 0 { invalidate(out, 0) } else { out[0] = true }
+        }
+    }
+    fn condition_validity(action: i64, value: bool) -> bool {
+        when modified(action) && valid(action) { return valid(value) }
+    }
+    fn observed_condition(action: i64) -> bool => condition_validity(action, invalidating_conditions(action)[0])
+    fn filter_invalidating(action: i64, ts: i64) -> i64 => filter_(invalidating_conditions(action)[0], ts)
+
+    test filter_resynchronizes_after_invalidation {
+        assert eval(observed_condition, action: [1, 0, _, 1]) == [true, false, _, true]
+        # The source publishes with the invalidation, then while still invalid.
+        assert eval(filter_invalidating, action: [1, 0, 1], ts: [1, 2, _]) == [1, _, 2]
+        assert eval(filter_invalidating, action: [1, 0, _, 1], ts: [1, _, 2, _]) == [1, _, _, 2]
+        # Nothing was published while closed, so reopening has nothing to add.
+        assert eval(filter_invalidating, action: [1, 0, 1], ts: [1, _, _]) == [1, _, _]
+    }
+
     test sample_uses_only_trigger_ticks {
         assert eval(sample_integer, signal: [_, true, _, true, true], ts: [1, 2, 3, 4, _]) == [_, 2, _, 4, 4]
     }

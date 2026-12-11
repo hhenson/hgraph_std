@@ -53,7 +53,7 @@ The profile includes scalar values and recursively sparse sets, fixed lists,
 tuples, required-field nominal structs, and maps with i64 keys.
 See [replay and recording](replay-record.md) for caller and ownership contracts.
 
-Known inherited gap: `filter_` may fail to resynchronize after its condition
-becomes invalid and reopens. The extracted body is unchanged; the
-[follow-up](https://github.com/hhenson/hgraph_std/issues/2) requires a reasoned
-invalidation scenario and independent Python/C++ comparison before correction.
+An invalid condition closes `filter_`, as a false one does. When the condition
+becomes true again, `filter_` publishes a `ts` that published while it was
+closed, even where `ts` is then idle. If `ts` did not publish, reopening adds
+nothing.
